@@ -1,0 +1,55 @@
+name: Build Bear (macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Bear git ref to build (branch, tag, or commit SHA)"
+        required: false
+        default: "master"
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    steps:
+      - name: Install build dependencies via Homebrew
+        run: |
+          brew update
+          brew install cmake pkg-config fmt spdlog nlohmann-json grpc
+
+      - name: Clone Bear
+        run: |
+          git clone --depth 1 --branch "${{ github.event.inputs.ref || 'master' }}" https://github.com/rizsotto/Bear.git bear-src
+
+      - name: Configure
+        working-directory: bear-src
+        run: |
+          mkdir build
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_UNIT_TESTS=OFF \
+            -DENABLE_FUNC_TESTS=OFF \
+            -DCMAKE_INSTALL_PREFIX=/opt/bear
+
+      - name: Build
+        working-directory: bear-src
+        run: cmake --build build --parallel 4
+
+      - name: Install (stage into artifact dir)
+        working-directory: bear-src
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/staging"
+          cmake --install build --prefix "$GITHUB_WORKSPACE/staging"
+
+      - name: Package as tarball
+        run: |
+          tar -C staging -czvf bear-macos-26-intel.tar.gz .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bear-macos-26-intel
+          path: bear-macos-26-intel.tar.gz
+          retention-days: 30
