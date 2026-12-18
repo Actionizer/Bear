@@ -34,16 +34,14 @@ jobs:
           PREFIX: /usr/local
         run: ./scripts/install.sh
 
-      - name: Smoke test
-        run: |
-          "$DESTDIR$PREFIX/bin/bear" --version
-          "$DESTDIR$PREFIX/bin/bear" -- true
-        env:
-          DESTDIR: ${{ github.workspace }}/staging
-          PREFIX: /usr/local
-
       - name: Package as tarball
         run: tar -C staging -czvf bear-macos-26-intel.tar.gz .
+
+      - name: Smoke test (install to real prefix, then run)
+        run: |
+          sudo tar -C / -xzvf bear-macos-26-intel.tar.gz
+          bear --version
+          bear -- true
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
