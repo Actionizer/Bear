@@ -45,6 +45,7 @@ jobs:
           # Extract straight into /usr/local instead of over / to avoid
           # touching the sealed parents at all.
           sudo tar -C /usr/local --strip-components=2 -xzvf bear-macos-26-intel.tar.gz usr/local
+          export PATH="/usr/local/bin:$PATH"
           bear --version
           bear -- true
 
