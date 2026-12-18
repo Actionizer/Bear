@@ -3,7 +3,7 @@ name: Build Bear (macOS, Rust)
 on:
   workflow_dispatch:
   push:
-    branches: [next]
+    branches: [main]
 
 jobs:
   build:
@@ -39,16 +39,36 @@ jobs:
 
       - name: Smoke test (install to real prefix, then run)
         run: |
-          # /usr itself is on macOS's sealed, read-only system volume, so
-          # extracting "./" and "./usr/" fails to restore their timestamps
-          # even though /usr/local underneath is a writable, separate mount.
-          # Extract straight into /usr/local instead of over / to avoid
-          # touching the sealed parents at all.
-          tar -tzf bear-macos-26-intel.tar.gz | head -5
+          set -euo pipefail
+
+          # The tarball was built with `tar -C staging -czf ... .`, so its
+          # entries are rooted at "./" and look like:
+          #   ./
+          #   ./usr/
+          #   ./usr/local/
+          #   ./usr/local/bin/
+          #   ./usr/local/bin/bear
+          #   ...
+          # i.e. 3 path components ("./", "usr/", "local/") sit in front of
+          # the real payload (bin/, libexec/, share/). /usr itself lives on
+          # macOS's sealed, read-only system volume, so we never want tar
+          # touching "." or "./usr" directly — instead we strip all 3 of
+          # those leading components and extract straight into the writable
+          # /usr/local tree, which lands bin/, libexec/, share/ exactly
+          # where they belong with nothing touching the sealed parents.
+
+          echo "--- archive member paths (first 10) ---"
+          tar -tzf bear-macos-26-intel.tar.gz | head -10
+
           sudo mkdir -p /usr/local
-          sudo tar -C /usr/local --strip-components=2 -xzf bear-macos-26-intel.tar.gz
+          sudo tar -C /usr/local --strip-components=3 -xzf bear-macos-26-intel.tar.gz
+
           echo "--- /usr/local/bin after extract ---"
-          ls -la /usr/local/bin
+          ls -la /usr/local/bin | grep -i bear || { echo "::error::bear not found in /usr/local/bin after extract"; exit 1; }
+
+          echo "--- /usr/local/libexec/bear after extract ---"
+          find /usr/local/libexec/bear -maxdepth 2 2>&1 || { echo "::error::libexec/bear tree missing after extract"; exit 1; }
+
           export PATH="/usr/local/bin:$PATH"
           which bear
           bear --version
