@@ -39,7 +39,12 @@ jobs:
 
       - name: Smoke test (install to real prefix, then run)
         run: |
-          sudo tar -C / -xzvf bear-macos-26-intel.tar.gz
+          # /usr itself is on macOS's sealed, read-only system volume, so
+          # extracting "./" and "./usr/" fails to restore their timestamps
+          # even though /usr/local underneath is a writable, separate mount.
+          # Extract straight into /usr/local instead of over / to avoid
+          # touching the sealed parents at all.
+          sudo tar -C /usr/local --strip-components=2 -xzvf bear-macos-26-intel.tar.gz usr/local
           bear --version
           bear -- true
 
