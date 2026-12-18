@@ -3,7 +3,7 @@ name: Build Bear (macOS, Rust)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [next]
 
 jobs:
   build:
@@ -44,8 +44,13 @@ jobs:
           # even though /usr/local underneath is a writable, separate mount.
           # Extract straight into /usr/local instead of over / to avoid
           # touching the sealed parents at all.
-          sudo tar -C /usr/local --strip-components=2 -xzvf bear-macos-26-intel.tar.gz usr/local
+          tar -tzf bear-macos-26-intel.tar.gz | head -5
+          sudo mkdir -p /usr/local
+          sudo tar -C /usr/local --strip-components=2 -xzf bear-macos-26-intel.tar.gz
+          echo "--- /usr/local/bin after extract ---"
+          ls -la /usr/local/bin
           export PATH="/usr/local/bin:$PATH"
+          which bear
           bear --version
           bear -- true
 
